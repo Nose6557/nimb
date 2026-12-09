@@ -68,6 +68,29 @@
       box.appendChild(b);
     });
   }
+  // «Зранку / В обід / Ввечері» — ставить годину на вибраний день. Якщо ця година ще не настала — береться вчора.
+  const DAYPART = [[8, "Зранку", "Учора зранку"], [13, "В обід", "Учора в обід"], [19, "Ввечері", "Учора ввечері"]];
+  function daypartChips(box, base, onPick) {
+    box.innerHTML = "";
+    const now = Date.now();
+    const isToday = dayKey(base) === dayKey(new Date());
+    DAYPART.forEach(([h, label, yLabel]) => {
+      const d = new Date(base); d.setHours(h, 0, 0, 0);
+      const past = isToday && +d > now;
+      if (past) d.setDate(d.getDate() - 1);
+      const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = past ? yLabel : label;
+      b.onclick = () => { [...box.children].forEach((c) => { c.classList.toggle("on", c === b); c.setAttribute("aria-pressed", c === b); }); onPick(d.toISOString()); };
+      box.appendChild(b);
+    });
+  }
+  // На десктопі в Chrome/Edge клік по полю відкриває вибір дати з колонками годин і хвилин.
+  // userAgentData є лише в Chromium; у Safari/Firefox вибір без часу, там лишаємо введення цифрами.
+  const chromiumDesktop = matchMedia("(pointer: fine)").matches && !!navigator.userAgentData;
+  function pickerOnClick(inp) {
+    if (!chromiumDesktop || typeof inp.showPicker !== "function") return;
+    inp.addEventListener("click", () => { try { inp.showPicker(); } catch (_) {} });
+  }
+  pickerOnClick(document.getElementById("ep-start"));
   function fail(e) { console.error(e); toast(e && e.message ? e.message : "Щось пішло не так"); }
   const today = () => dayKey(new Date());
 
@@ -362,16 +385,20 @@
     const count = {};
     form.meds.forEach((m) => {
       count[m.name] = (count[m.name] || 0) + 1;
-      const l = document.createElement("label"); l.className = "med-time";
-      const s = document.createElement("span"); s.textContent = `${T.meds[m.name] || m.name}${count[m.name] > 1 ? ` · ${count[m.name]}-га` : ""} — коли випив`;
-      const inp = document.createElement("input"); inp.type = "datetime-local";
+      // Підпис окремо від поля: label навколо datetime-local на десктопі перекидає фокус на день і не дає змінити час.
+      const l = document.createElement("div"); l.className = "med-time";
+      const id = `ep-med-at-${box.children.length}`;
+      const s = document.createElement("label"); s.htmlFor = id; s.textContent = `${T.meds[m.name] || m.name}${count[m.name] > 1 ? ` · ${count[m.name]}-га` : ""} — коли випив`;
+      const inp = document.createElement("input"); inp.type = "datetime-local"; inp.id = id; inp.step = 60; pickerOnClick(inp);
       inp.value = toLocalInput(m.at || form.started_at); inp.max = toLocalInput(new Date().toISOString());
       inp.onchange = () => { const v = fromLocalInput(inp.value); if (v) m.at = v; };
       l.append(s, inp); box.appendChild(l);
     });
   }
   // Для минулого запису таблетки «в момент початку» їдуть разом із початком.
-  $("#ep-start").addEventListener("change", () => {
+  const offChips = (box) => [...box.children].forEach((c) => { c.classList.remove("on"); c.removeAttribute("aria-pressed"); });
+  $("#ep-start").addEventListener("change", (ev) => {
+    if (ev.isTrusted) { offChips($("#ep-start-day")); offChips($("#ep-start-quick")); } // час змінили вручну
     const v = fromLocalInput($("#ep-start").value);
     if (!form || !v) return;
     form.meds.forEach((m) => { if (!m.at || m.at === form._start) m.at = v; });
@@ -398,8 +425,11 @@
     $("#ep-relief-f").hidden = !form.meds.length;
     form._start = form.started_at; renderMedTimes();
     // Під час болю — швидкі «почалося N хв тому».
-    const q = $("#ep-start-quick"); q.hidden = !sheetLive;
-    if (sheetLive) agoChips(q, 0, (at) => { $("#ep-start").value = toLocalInput(at); $("#ep-start").dispatchEvent(new Event("change")); });
+    const setStart = (at) => { $("#ep-start").value = toLocalInput(at); $("#ep-start").dispatchEvent(new Event("change")); };
+    const dayBox = $("#ep-start-day"), q = $("#ep-start-quick");
+    daypartChips(dayBox, st, (at) => { offChips(q); setStart(at); });
+    q.hidden = !sheetLive;
+    if (sheetLive) agoChips(q, 0, (at) => { offChips(dayBox); setStart(at); });
     $("#ep-del").hidden = !editing;
     sheetErr("#ep-err", "");
     sheet.showModal();

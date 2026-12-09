@@ -213,7 +213,9 @@
     <div class="sheet-head"><h2 id="ep-title">Запис</h2><button class="x-btn" data-close aria-label="Закрити">✕</button></div>
     <button class="link center" id="ep-undo" type="button" hidden>Натиснув випадково — прибрати запис</button>
     <div class="field">
-      <label class="field"><span>Почалося</span><input type="datetime-local" id="ep-start"></label>
+      <label class="lbl" for="ep-start">Почалося</label>
+      <input type="datetime-local" id="ep-start" step="60">
+      <div class="chips" id="ep-start-day" role="group" aria-label="Частина дня"></div>
       <div class="chips" id="ep-start-quick" hidden></div>
     </div>
     <div class="field">
@@ -265,7 +267,12 @@
 <script src="charts.js"></script>
 <script src="app.js"></script>
 <script>
-  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    // Нова версія взяла керування — перезавантажуємо один раз, щоб не жити зі старим app.js.
+    const hadSw = !!navigator.serviceWorker.controller; let reloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadSw && !reloaded) { reloaded = true; location.reload(); } });
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});
+  }
 </script>
 </body>
 </html>
