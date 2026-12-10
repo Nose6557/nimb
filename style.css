@@ -294,8 +294,10 @@ button:focus-visible,a:focus-visible,.btn:focus-visible,[tabindex]:focus-visible
 .item .what p.trig{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; white-space:normal}
 .item .trig .chip.static{min-height:26px; padding:2px 10px; border-radius:12px; color:var(--text)}
 /* список у картці — без власної рамки (не «коробка в коробці») */
-.list.flat{background:none; border:0; border-radius:0; margin:0 -8px}
-.list.flat .item{padding:14px 8px; border-radius:12px}
+.list.flat{background:none; border:0; border-radius:0; overflow:visible}
+.list.flat .item{padding:14px 0; border-radius:0}
+.list.flat .item:hover{background:none}
+.list.flat .item:hover .what b{color:var(--accent)}
 /* сила болю: «Сила N /10»; заливка густішає з силою */
 .int{height:36px; padding:0 14px; border-radius:99px; display:inline-flex; align-items:baseline; gap:4px; line-height:36px; white-space:nowrap; font-size:var(--fs-s); font-weight:500; background:var(--fill); color:var(--text-muted)}
 .int b{font-size:var(--fs-m); font-weight:700; font-variant-numeric:tabular-nums}
