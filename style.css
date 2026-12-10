@@ -130,22 +130,29 @@ button:focus-visible,a:focus-visible,.btn:focus-visible,[tabindex]:focus-visible
 .link.center,.center{align-self:center; text-align:center}
 .link.center{min-height:44px; padding:10px 8px}
 
-/* велика кнопка «Болить зараз» */
+/* велика кнопка «Болить зараз»: суцільна заливка, ореол усередині відступу, «дихання» */
+.big-wrap{width:100%; padding:28px; display:flex; justify-content:center}
+#risk-factors:empty{display:none}
 .big-btn{
-  width:100%; aspect-ratio:1/1; max-width:200px; margin:8px auto 0; border-radius:50%;
-  background:radial-gradient(circle at 50% 35%, color-mix(in srgb,var(--accent-fill) 92%,#fff 8%), var(--accent-fill));
-  color:var(--on-accent); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
-  box-shadow:0 0 0 10px var(--accent-soft), 0 0 0 22px color-mix(in srgb,var(--accent) 7%,transparent);
-  transition:transform .15s;
+  width:216px; max-width:100%; flex:none; aspect-ratio:1/1; border-radius:50%;
+  background:var(--accent-fill); color:var(--on-accent);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
+  box-shadow:0 0 0 14px var(--accent-soft), 0 0 0 28px color-mix(in srgb,var(--accent) 6%,transparent);
+  animation:breathe 4s ease-in-out infinite;
 }
-.big-btn:active{transform:scale(.97)}
-.big-btn b{font-family:'Unbounded',sans-serif; font-size:var(--fs-l); font-weight:700}
+.big-btn:hover{filter:brightness(1.06)}
+.big-btn:active{animation:none; transform:scale(.97)}
+.big-btn b{font-family:'Unbounded',sans-serif; font-size:var(--fs-xl); font-weight:700; letter-spacing:-.02em}
 .big-btn span{font-size:var(--fs-m)}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}
+#quick-card{align-items:center; justify-content:center; gap:20px}
+.past-btn{max-width:320px; border-radius:var(--r-sm); border-color:var(--border-strong)}
+.past-btn svg,.place-link svg,.more-link svg,.risk-note svg{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:none}
 
 /* ——— сегментований контрол (iOS) ——— */
-.segmented{display:grid; grid-auto-flow:column; grid-auto-columns:1fr; padding:2px; background:var(--fill); border-radius:10px; gap:2px}
-.seg{padding:7px 10px; min-height:40px; border-radius:8px; font-size:var(--fs-m); font-weight:500; color:var(--text-muted)}
-.seg.active{background:var(--seg-thumb); color:var(--text); font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.segmented{display:grid; grid-auto-flow:column; grid-auto-columns:1fr; padding:4px; background:var(--fill); border-radius:var(--r-sm); gap:4px}
+.seg{display:flex; align-items:center; justify-content:center; gap:8px; padding:7px 10px; min-height:var(--tap); border-radius:12px; font-size:var(--fs-m); font-weight:500; color:var(--text-muted)}
+.seg.active,.seg[aria-pressed="true"]{background:var(--seg-thumb); color:var(--text); font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.25)}
 
 /* ——— чіпи ——— */
 .chips{display:flex; flex-wrap:wrap; gap:8px}
@@ -187,25 +194,42 @@ button:focus-visible,a:focus-visible,.btn:focus-visible,[tabindex]:focus-visible
 .note.warn{color:var(--risk-mid); background:color-mix(in srgb,var(--risk-mid) 12%,transparent)}
 
 /* ——— ризик ——— */
-.risk{display:flex; flex-direction:column; gap:10px}
-.risk-top{display:flex; align-items:center; gap:14px}
-.risk-dot{width:14px; height:14px; border-radius:50%; flex:none; background:var(--risk-color,var(--text-muted)); box-shadow:0 0 0 6px color-mix(in srgb,var(--risk-color,var(--text-muted)) 18%,transparent)}
-.risk-level{font-family:'Unbounded',sans-serif; font-size:var(--fs-l); font-weight:700; color:var(--risk-color,var(--text))}
+.risk{gap:20px}
+.risk-top{display:flex; align-items:center; gap:16px}
+.risk-top p{margin:0}
+.risk-bars{width:56px; height:56px; flex:none; border-radius:var(--r-sm); display:flex; align-items:flex-end; justify-content:center; gap:4px; padding-bottom:16px;
+  background:color-mix(in srgb,var(--risk-color,var(--text-muted)) 14%,transparent)}
+.risk-bars i{width:7px; border-radius:2px; background:color-mix(in srgb,var(--risk-color,var(--text-muted)) 30%,transparent)}
+.risk-bars i:nth-child(1){height:10px} .risk-bars i:nth-child(2){height:17px} .risk-bars i:nth-child(3){height:24px}
+.risk[data-level=low] .risk-bars i:nth-child(1),
+.risk[data-level=mid] .risk-bars i:nth-child(-n+2),
+.risk[data-level=high] .risk-bars i{background:var(--risk-color)}
+.risk-level{font-family:'Unbounded',sans-serif; font-size:var(--fs-xl); font-weight:700; letter-spacing:-.02em; line-height:1.15; color:var(--risk-color,var(--text))}
+#risk-why{font-size:var(--fs-m)}
 .risk[data-level=low]{--risk-color:var(--risk-low)}
 .risk[data-level=mid]{--risk-color:var(--risk-mid)}
 .risk[data-level=high]{--risk-color:var(--risk-high)}
-.days3{display:grid; grid-template-columns:repeat(3,1fr); gap:8px}
-.day3{background:var(--fill); border-radius:var(--r-sm); padding:10px 12px; display:flex; flex-direction:column; gap:2px; font-size:var(--fs-s); text-align:left; border:1px solid transparent; min-height:56px}
-.day3[aria-pressed="true"]{border-color:var(--accent); background:var(--accent-soft)}
-.day3:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
-.day3 b{font-weight:600; font-size:var(--fs-m)}
-.day3 .lv{display:flex; align-items:center; gap:6px; color:var(--risk-color,var(--text-muted))}
-.day3 .lv::before{content:""; width:8px; height:8px; border-radius:50%; background:currentColor}
-.day3[data-level=low]{--risk-color:var(--risk-low)}
-.day3[data-level=mid]{--risk-color:var(--risk-mid)}
-.day3[data-level=high]{--risk-color:var(--risk-high)}
-.env-line{display:flex; flex-wrap:wrap; gap:6px 14px; font-size:var(--fs-s); color:var(--text-muted)}
-.env-line b{color:var(--text); font-weight:500}
+/* позначка рівня в днях: форма різна, щоб рівень читався не лише за кольором */
+.lv-mark{width:8px; height:8px; flex:none; background:var(--risk-color,var(--text-muted)); border-radius:50%}
+.seg[data-level=low]{--risk-color:var(--risk-low)}
+.seg[data-level=mid]{--risk-color:var(--risk-mid)} .seg[data-level=mid] .lv-mark{border-radius:2px}
+.seg[data-level=high]{--risk-color:var(--risk-high)} .seg[data-level=high] .lv-mark{border-radius:1px; transform:rotate(45deg)}
+/* плитки умов */
+.env-tiles{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)); gap:10px}
+.env-tiles:empty{display:none}
+.env-tile{display:flex; align-items:center; gap:12px; padding:12px 14px; border-radius:var(--r-sm); background:var(--surface-2); min-width:0}
+.env-tile svg{width:20px; height:20px; flex:none; fill:none; stroke:var(--text-muted); stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
+.env-tile span{display:flex; flex-direction:column; min-width:0}
+.env-tile small{font-size:var(--fs-s); color:var(--text-muted)}
+.env-tile b{font-size:var(--fs-m); font-weight:600}
+.env-tile em{font-style:normal; color:var(--text-muted); font-weight:500}
+.env-tile.hot{background:color-mix(in srgb,var(--risk-mid) 12%,transparent)}
+.env-tile.hot svg{stroke:var(--risk-mid)}
+.env-tile.hot em{color:var(--risk-mid); font-weight:600}
+.risk-note{display:flex; align-items:center; gap:6px; font-size:var(--fs-xs)}
+.risk-note svg{width:14px; height:14px}
+.place-link,.more-link{text-decoration:none; font-size:var(--fs-m); font-weight:500; gap:6px; color:var(--accent)}
+.place-link:hover,.more-link:hover{text-decoration:underline}
 
 /* ——— активний епізод ——— */
 
@@ -267,8 +291,16 @@ button:focus-visible,a:focus-visible,.btn:focus-visible,[tabindex]:focus-visible
 .item .what{min-width:0}
 .item .what p{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:var(--fs-s); color:var(--text-muted)}
 .item .what b{font-weight:600; font-size:var(--fs-m)}
-.int{min-width:34px; height:34px; border-radius:50%; display:grid; place-items:center; font-weight:700; font-size:var(--fs-s); background:var(--fill); color:var(--text-muted)}
-.int[data-i]{background:color-mix(in srgb,var(--accent) calc(var(--i) * 6%),var(--fill)); color:var(--text)}
+.item .what p.trig{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; white-space:normal}
+.item .trig .chip.static{min-height:26px; padding:2px 10px; border-radius:12px; color:var(--text)}
+/* список у картці — без власної рамки (не «коробка в коробці») */
+.list.flat{background:none; border:0; border-radius:0; margin:0 -8px}
+.list.flat .item{padding:14px 8px; border-radius:12px}
+/* сила болю: «Сила N /10»; заливка густішає з силою */
+.int{height:36px; padding:0 14px; border-radius:99px; display:inline-flex; align-items:baseline; gap:4px; line-height:36px; white-space:nowrap; font-size:var(--fs-s); font-weight:500; background:var(--fill); color:var(--text-muted)}
+.int b{font-size:var(--fs-m); font-weight:700; font-variant-numeric:tabular-nums}
+.int.none{background:none; border:1px dashed var(--border-strong)}
+.int[data-i]{background:color-mix(in srgb,var(--accent) calc(12% + var(--i) * 5%),var(--fill)); color:var(--text)}
 .int.hi{background:var(--accent-fill); color:var(--on-accent)}
 .search{width:100%; background:var(--fill); border:1px solid var(--border-strong); border-radius:12px; padding:10px 14px; min-height:var(--tap); font-size:var(--fs-b)}
 .search:focus{outline:none; border-color:var(--accent); box-shadow:0 0 0 4px var(--accent-soft)}
@@ -301,7 +333,7 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.45)}
 .sheet-foot{position:sticky; bottom:0; margin:0 -20px; padding:12px 20px calc(16px + env(safe-area-inset-bottom,0px)); background:var(--surface); border-top:1px solid var(--border); display:flex; flex-direction:column; gap:10px; z-index:2}
 dialog.sheet[open]{animation:up .25s cubic-bezier(.2,.8,.2,1)}
 @keyframes up{from{transform:translateY(40px); opacity:.4}}
-@media (prefers-reduced-motion:reduce){ dialog.sheet[open]{animation:none} .btn,.big-btn{transition:none} }
+@media (prefers-reduced-motion:reduce){ dialog.sheet[open]{animation:none} .btn{transition:none} .big-btn{animation:none} }
 
 /* ——— смужка «немає зʼєднання» ——— */
 .netbar{position:sticky; top:0; z-index:30; padding:calc(8px + env(safe-area-inset-top,0px)) 16px 8px; text-align:center; font-size:var(--fs-s); background:color-mix(in srgb,var(--risk-mid) 18%,var(--bg)); color:var(--text); border-bottom:1px solid var(--border)}
@@ -333,7 +365,7 @@ dialog.sheet[open]{animation:up .25s cubic-bezier(.2,.8,.2,1)}
   .tabs{top:0; bottom:0; left:0; right:auto; width:104px; max-width:none; margin:0; grid-template-columns:1fr; grid-auto-rows:min-content; align-content:start; gap:8px; padding:24px 8px; border-top:0; border-right:1px solid var(--border)}
   .tab{padding:10px 0}
   .shell{max-width:1080px}
-  #screen-home .shell{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:start}
+  #screen-home .shell{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.35fr); align-items:stretch; gap:24px}
   #screen-home .top,#screen-home .shell > .card:last-child{grid-column:1/-1}
   .toast{bottom:32px}
 }

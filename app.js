@@ -247,10 +247,16 @@
   // Який день показує прогноз: 0 — сьогодні, 1 — завтра, 2 — післязавтра. Увечері за замовчуванням — завтра.
   S.riskDay = new Date().getHours() < 18 ? 0 : 1;
   const dayName = (i, k) => { const dt = new Date(k + "T12:00:00"); return i === 0 ? "Сьогодні" : i === 1 ? "Завтра" : WD_SHORT[(dt.getDay() + 6) % 7] + ", " + dt.getDate(); };
+  const ICON = {
+    gauge: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 12l4-4M12 7v1M7 12h1M16 12h1"/></svg>',
+    temp: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/></svg>',
+    magnet: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v8a6 6 0 0 0 12 0V4M6 4h4v8a2 2 0 0 0 4 0V4h4"/></svg>',
+    wind: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7"/></svg>',
+  };
   function renderRisk() {
     const card = $("#risk-card");
     const m = S.model, t = today(), sel = shift(t, S.riskDay);
-    $("#risk-place").textContent = S.place ? (S.place.name || "За геолокацією") + (S.place.how === "default" ? " · змінити" : "") : "";
+    $("#risk-place span").textContent = S.place ? (S.place.name || "За геолокацією") + (S.place.how === "default" ? " · змінити" : "") : "";
     $("#risk-when").textContent = S.riskDay === 0 ? "Ризик сьогодні" : S.riskDay === 1 ? "Ризик на завтра" : "Ризик: " + WD[(new Date(sel + "T12:00:00").getDay() + 6) % 7].toLowerCase();
     const r = m ? Env.riskFor(S.env[sel], m) : null;
     const why = $("#risk-why"), chips = $("#risk-factors"), days = $("#risk-days"), line = $("#env-line"), note = $("#risk-note");
@@ -258,7 +264,7 @@
     if (!r) {
       card.dataset.level = ""; $("#risk-level").textContent = "—";
       why.textContent = S.envErrors.length ? "Не вдалося завантажити погоду. Перевір інтернет." : "Завантажую погоду…";
-      note.textContent = ""; return;
+      note.textContent = ""; note.parentElement.hidden = true; return;
     }
     card.dataset.level = r.level;
     $("#risk-level").textContent = Env.LEVEL[r.level];
@@ -269,21 +275,33 @@
     if (r.level !== "low") r.factors.forEach((f) => { const c = document.createElement("span"); c.className = "chip static"; c.textContent = f.label; chips.appendChild(c); });
     [0, 1, 2].forEach((i) => {
       const k = shift(t, i), rr = Env.riskFor(S.env[k], m);
-      const d = document.createElement("button"); d.type = "button"; d.className = "day3"; if (rr) d.dataset.level = rr.level;
+      const d = document.createElement("button"); d.type = "button"; d.className = "seg"; if (rr) d.dataset.level = rr.level;
       d.setAttribute("aria-pressed", i === S.riskDay);
-      d.innerHTML = `<b></b><span class="lv"></span>`;
-      d.querySelector("b").textContent = dayName(i, k);
-      d.querySelector(".lv").textContent = rr ? Env.LEVEL[rr.level] : "—";
+      d.innerHTML = `<span></span><i class="lv-mark" aria-hidden="true"></i><span class="sr-only"></span>`;
+      d.querySelector("span").textContent = dayName(i, k);
+      d.querySelector(".sr-only").textContent = ", ризик " + (rr ? Env.LEVEL[rr.level].toLowerCase() : "невідомий");
       d.onclick = () => { S.riskDay = i; renderRisk(); };
       days.appendChild(d);
     });
     const e = S.env[sel] || {};
-    const bits = [];
-    if (e.pressure_mean != null) bits.push(["Тиск", `${fmtN(e.pressure_mean)} гПа` + (e.pressure_delta != null ? `, ${e.pressure_delta > 0 ? "+" : ""}${fmtN(e.pressure_delta, 1)} за добу` : "")]);
-    if (e.temp_max != null) bits.push(["До", `${fmtN(e.temp_max)} °C`]);
-    if (e.kp_max != null) bits.push(["Магнітне поле", (e.kp_max >= 5 ? "буря" : e.kp_max >= 4 ? "збурене" : "спокійне") + ` (Kp ${fmtN(e.kp_max, 1)})`]);
-    if (e.pm25_mean != null) bits.push(["Повітря", (e.pm25_mean >= 25 ? "брудне" : e.pm25_mean >= 15 ? "помірне" : "чисте") + ` (PM2.5 ${fmtN(e.pm25_mean)} мкг/м³)`]);
-    bits.forEach(([k, v]) => { const s = document.createElement("span"); s.append(k + " "); const b = document.createElement("b"); b.textContent = v; s.appendChild(b); line.appendChild(s); });
+    // Плитки умов. «hot» — значення за порогом моделі (тиск ±4 гПа, спека 29°, Kp≥5, PM2.5≥25).
+    const tiles = [];
+    if (e.pressure_mean != null) {
+      const dl = e.pressure_delta, hot = dl != null && Math.abs(dl) >= 4;
+      tiles.push(["gauge", "Тиск", `${fmtN(e.pressure_mean)} гПа`, dl != null ? `${dl > 0 ? "↑" : dl < 0 ? "↓" : ""} ${fmtN(Math.abs(dl), 1)} за добу` : "", hot]);
+    }
+    if (e.temp_max != null) tiles.push(["temp", "Температура", `до ${fmtN(e.temp_max)} °C`, "", e.temp_max >= 29]);
+    if (e.kp_max != null) tiles.push(["magnet", "Магнітне поле", (e.kp_max >= 5 ? "Буря" : e.kp_max >= 4 ? "Збурене" : "Спокійне") + ` · Kp ${fmtN(e.kp_max, 1)}`, "", e.kp_max >= 5]);
+    if (e.pm25_mean != null) tiles.push(["wind", "Повітря", (e.pm25_mean >= 25 ? "Брудне" : e.pm25_mean >= 15 ? "Помірне" : "Чисте") + ` · PM2.5 ${fmtN(e.pm25_mean)} мкг/м³`, "", e.pm25_mean >= 25]);
+    tiles.forEach(([ic, k, v, dv, hot]) => {
+      const t = document.createElement("div"); t.className = "env-tile" + (hot ? " hot" : "");
+      t.innerHTML = `${ICON[ic]}<span><small></small><b></b></span>`;
+      t.querySelector("small").textContent = k;
+      const b = t.querySelector("b"); b.textContent = v;
+      if (dv) { const x = document.createElement("em"); x.textContent = " " + dv.trim(); b.appendChild(x); }
+      line.appendChild(t);
+    });
+    note.parentElement.hidden = false;
     note.textContent = (m.analyzed
       ? `Модель навчена на ${m.n} днях, з них з болем — ${m.e}.`
       : "Поки мало днів з погодою — беру загальновідомі зв'язки і поступово підлаштовуюсь під тебе.")
@@ -296,11 +314,6 @@
     if (e.meds && e.meds.length) bits.push(e.meds.length > 1 ? `${e.meds.length} таблетки` : e.meds[0].name);
     return bits.join(" · ");
   }
-  function epSub(e) {
-    if (e.note) return e.note.split("\n")[0];
-    const t = (e.triggers || []).map((x) => T.triggers[x] || x).join(", ");
-    return t || durLabel(e);
-  }
   function renderList(box, items, compact) {
     box.innerHTML = ""; box.classList.toggle("is-empty", !items.length);
     if (!items.length) { box.innerHTML = `<p class="empty">${Store.stale && !S.episodes.length ? "Не вдалося завантажити записи. Перевір інтернет." : compact ? "Поки немає записів. Коли заболить — тисни «Болить»." : "Нічого не знайшов"}</p>`; return; }
@@ -311,10 +324,14 @@
       b.querySelector(".date b").textContent = d.getDate();
       b.querySelector(".date span").textContent = MON_SHORT[d.getMonth()];
       b.querySelector(".what b").textContent = epTitle(e);
-      b.querySelector(".what p").textContent = epSub(e);
+      const sub = b.querySelector(".what p"), trig = e.triggers || [];
+      if (e.note) sub.textContent = "«" + e.note.split("\n")[0] + "»";
+      else if (trig.length) { sub.className = "trig"; trig.forEach((x) => { const c = document.createElement("span"); c.className = "chip static"; c.textContent = T.triggers[x] || x; sub.appendChild(c); }); }
+      else sub.textContent = durLabel(e) || "Тригери не вказано";
       const i = b.querySelector(".int");
-      if (e.intensity != null) { i.textContent = e.intensity; i.dataset.i = ""; i.style.setProperty("--i", e.intensity); i.classList.toggle("hi", e.intensity >= 7); i.setAttribute("aria-label", "Сила " + e.intensity); }
-      else { i.textContent = "–"; i.setAttribute("aria-label", "Сила не вказана"); }
+      i.innerHTML = `<span>Сила</span><b></b><span>/10</span>`;
+      if (e.intensity != null) { i.querySelector("b").textContent = e.intensity; i.dataset.i = ""; i.style.setProperty("--i", e.intensity); i.classList.toggle("hi", e.intensity >= 7); i.setAttribute("aria-label", `Сила ${e.intensity} з 10`); }
+      else { i.querySelector("b").textContent = "—"; i.lastChild.remove(); i.classList.add("none"); i.setAttribute("aria-label", "Сила не вказана"); }
       b.onclick = () => openSheet(e);
       box.appendChild(b);
     });
