@@ -212,7 +212,7 @@
 <dialog class="sheet" id="ep-sheet" aria-labelledby="ep-title">
   <div class="sheet-body">
     <div class="grabber"></div>
-    <div class="sheet-head"><h2 id="ep-title">Запис</h2><button class="x-btn" data-close aria-label="Закрити">✕</button></div>
+    <div class="sheet-head"><h2 id="ep-title">Запис</h2><button class="x-btn" type="button" data-close aria-label="Закрити"><svg width="20" height="20" aria-hidden="true"><use href="#i-close"/></svg></button></div>
     <button class="link center" id="ep-undo" type="button" hidden>Натиснув випадково — прибрати запис</button>
     <div class="field">
       <label class="lbl" for="ep-start">Почалося</label>
@@ -235,7 +235,10 @@
     <button class="btn danger" id="ep-del" hidden>Видалити запис</button>
     <div class="sheet-foot">
       <p class="note error" id="ep-err" role="alert" hidden></p>
-      <button class="btn primary" id="ep-save">Зберегти</button>
+      <div class="foot-row">
+        <button class="btn ghost" id="ep-cancel" type="button" data-close>Скасувати</button>
+        <button class="btn primary" id="ep-save">Зберегти</button>
+      </div>
     </div>
   </div>
 </dialog>
@@ -244,7 +247,7 @@
 <dialog class="sheet" id="imp-sheet" aria-labelledby="imp-title">
   <div class="sheet-body">
     <div class="grabber"></div>
-    <div class="sheet-head"><h2 id="imp-title">Імпорт</h2><button class="x-btn" data-close aria-label="Закрити">✕</button></div>
+    <div class="sheet-head"><h2 id="imp-title">Імпорт</h2><button class="x-btn" type="button" data-close aria-label="Закрити"><svg width="20" height="20" aria-hidden="true"><use href="#i-close"/></svg></button></div>
     <p class="small" id="imp-sum"></p>
     <div class="preview"><table><thead><tr><th>Дата</th><th>Початок</th><th>Сила</th><th>Таблетка</th><th>Мітки</th><th>Опис</th></tr></thead><tbody id="imp-rows"></tbody></table></div>
     <p class="card-note">Час, тригери й таблетку визначено з тексту опису. Після імпорту будь-який запис можна виправити в Історії.</p>
@@ -253,6 +256,9 @@
 </dialog>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-close" viewBox="0 0 20 20">
+    <path d="M5 5l10 10M15 5L5 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  </symbol>
   <symbol id="logo" viewBox="0 0 512 512">
     <ellipse cx="256" cy="150" rx="118" ry="36" fill="none" stroke="var(--accent)" stroke-width="28"/>
     <circle cx="256" cy="318" r="106" fill="var(--accent)"/>

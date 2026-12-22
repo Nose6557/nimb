@@ -435,6 +435,8 @@
     $("#ep-start").value = toLocalInput(form.started_at);
     intChips($("#ep-int"), form.intensity, (v) => { form.intensity = v; });
     $("#ep-undo").hidden = !opt.undo;
+    // Після «Болить» запис уже створено: «Скасувати» лише закрило б лист, тож там є «Натиснув випадково».
+    $("#ep-cancel").hidden = !!opt.undo;
     $("#ep-nausea").checked = form.nausea;
     $("#ep-note").value = form.note;
     chipGroup("sides", T.sides); chipGroup("meds", T.meds); chipGroup("relief", T.relief, { single: true }); chipGroup("duration", T.duration, { single: true }); chipGroup("triggers", T.triggers);

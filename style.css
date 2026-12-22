@@ -330,9 +330,12 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.45)}
 .sheet-body{padding:12px 20px calc(24px + env(safe-area-inset-bottom,0px)); display:flex; flex-direction:column; gap:18px; overflow-y:auto; max-height:92vh}
 .grabber{width:36px; height:5px; border-radius:99px; background:var(--border); margin:0 auto 4px}
 .sheet-head{display:flex; align-items:center; justify-content:space-between; gap:12px}
-.x-btn{width:var(--tap); height:var(--tap); border-radius:50%; background:var(--fill); display:grid; place-items:center; color:var(--text-muted); font-size:18px}
+.x-btn{flex:none; width:var(--tap); height:var(--tap); padding:0; border-radius:50%; background:var(--fill); display:grid; place-items:center; color:var(--text-muted)}
+.x-btn svg{display:block}
 /* «Зберегти» завжди видно внизу довгого листа */
 .sheet-foot{position:sticky; bottom:0; margin:0 -20px; padding:12px 20px calc(16px + env(safe-area-inset-bottom,0px)); background:var(--surface); border-top:1px solid var(--border); display:flex; flex-direction:column; gap:10px; z-index:2}
+.foot-row{display:flex; gap:10px}
+.foot-row > .btn{flex:1 1 0; width:auto; min-width:0}
 dialog.sheet[open]{animation:up .25s cubic-bezier(.2,.8,.2,1)}
 @keyframes up{from{transform:translateY(40px); opacity:.4}}
 @media (prefers-reduced-motion:reduce){ dialog.sheet[open]{animation:none} .btn{transition:none} .big-btn{animation:none} }
