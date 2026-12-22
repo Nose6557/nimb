@@ -384,9 +384,8 @@
         if (name === "meds") {
           const n = form.meds.filter((m) => m.name === k).length;
           if (n >= 2) form.meds = form.meds.filter((m) => m.name !== k);
-          // Під час болю — час тапу; для минулого запису — час початку.
-          // Під час болю — час тапу; для минулого запису — час початку. Час потім можна змінити нижче.
-          else form.meds.push({ name: k, at: sheetLive ? new Date().toISOString() : fromLocalInput($("#ep-start").value) || new Date().toISOString() });
+          // «Болить» і редагування запису — поточний час; новий минулий епізод — час початку. Час потім можна змінити нижче.
+          else form.meds.push({ name: k, at: sheetLive || editing ? new Date().toISOString() : fromLocalInput($("#ep-start").value) || new Date().toISOString() });
           $("#ep-relief-f").hidden = !form.meds.length;
           renderMedTimes();
         } else if (opts.single) form[name] = form[name] === k ? null : k;
