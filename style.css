@@ -278,6 +278,14 @@ button:focus-visible,a:focus-visible,.btn:focus-visible,[tabindex]:focus-visible
 .factor .x.up{color:var(--risk-mid)} .factor .x.flat{color:var(--text-muted)} .factor .x.down{color:var(--ok)}
 .factor .d{grid-column:1/-1; font-size:var(--fs-s); color:var(--text-muted)}
 
+/* ——— чи допомогла таблетка ——— */
+.relief-row{display:grid; grid-template-columns:repeat(3,1fr); gap:8px}
+.relief-row .btn{padding-inline:8px; border-color:var(--border-strong); font-size:var(--fs-m)}
+.switch small{display:block; font-size:var(--fs-s); color:var(--text-muted)}
+.legend .lg-pain{background:var(--accent); border-radius:50%} .legend .lg-jump{background:var(--risk-mid)} .legend .lg-calm{background:var(--chart-muted)}
+#chart-pressure svg{touch-action:pan-y; border-radius:8px}
+.factor .x.wait{font-family:inherit; font-size:var(--fs-s); font-weight:500; color:var(--text-muted)}
+
 /* ——— історія ——— */
 .month-h{font-size:var(--fs-xs); letter-spacing:.12em; text-transform:uppercase; color:var(--text-muted); margin:8px 4px 0}
 .list{display:flex; flex-direction:column; background:var(--surface); border-radius:var(--r-sm); overflow:hidden}
@@ -371,7 +379,7 @@ dialog.sheet[open]{animation:up .25s cubic-bezier(.2,.8,.2,1)}
   .tab{padding:10px 0}
   .shell{max-width:1080px}
   #screen-home .shell{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.35fr); align-items:stretch; gap:24px}
-  #screen-home .top,#screen-home .shell > .card:last-child{grid-column:1/-1}
+  #screen-home .relief,#screen-home .top,#screen-home .shell > .card:last-child{grid-column:1/-1}
   .toast{bottom:32px}
 }
 .sheet-body:has(> .sheet-foot){padding-bottom:0}

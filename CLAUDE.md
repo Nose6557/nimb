@@ -8,12 +8,13 @@
 
 ## Стек
 - Чистий HTML/CSS/JS без збірки і фреймворків, як у NIVO. Модулів і бандлера не додавати.
-- Порядок скриптів: `vendor/supabase.min.js` (supabase-js 2.45.4, лежить у репо, щоб працювало офлайн) → `version.js` → `config.js` → `store.js` → `tags.js` → `env.js` → `charts.js` → `app.js`.
+- Порядок скриптів: `vendor/supabase.min.js` (supabase-js 2.45.4, лежить у репо, щоб працювало офлайн) → `version.js` → `config.js` → `store.js` → `tags.js` → `env.js` → `charts.js` → `pdf.js` → `app.js`.
 - Дані — тільки через `store.js`. У `config.js` лише publishable-ключ, секретів у репо немає.
 - Кольори — лише через семантичні токени в `style.css`. Нова тема = нові значення тих самих токенів.
 
 ## Під час правки
 - Змінився статичний файл — бампни `NIMB_VERSION` у `version.js`; новий файл — додай у `SHELL` в `sw.js`.
 - Змінилися колонки Supabase — допиши міграцію в `supabase/migrations/`.
-- Змінилася функція `env` — онови файл у `supabase/functions/env/` і задеплой.
+- Пороги прогнозу живуть у двох місцях: `FACTORS` в `env.js` і в `supabase/functions/push/index.ts`. Міняй разом.
+- Змінилася функція `env` чи `push` — онови файл у `supabase/functions/` і задеплой.
 - Перевірка — жива сесія в браузері в обох темах: імпорт CSV, «Болить», тривалість, статистика, експорт.

@@ -73,6 +73,12 @@
       <button class="btn ghost past-btn" id="btn-past"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Записати минулий</button>
     </div>
 
+    <div class="card relief" id="relief-card" role="region" aria-labelledby="relief-q" hidden>
+      <div><h3 id="relief-q">Чи допомогла таблетка?</h3><p class="card-note" id="relief-sub"></p></div>
+      <div class="relief-row" id="relief-row"></div>
+      <button class="link center small-link" id="relief-skip" type="button">Не питати про цей раз</button>
+    </div>
+
     <div class="card risk" id="risk-card" data-level="">
       <div class="card-head"><h3>Прогноз</h3><button class="link place-link" id="risk-place" data-go="settings" aria-label="Змінити місце для погоди"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span></span></button></div>
       <div class="segmented" id="risk-days" role="group" aria-label="День прогнозу"></div>
@@ -80,6 +86,7 @@
         <span class="risk-bars" aria-hidden="true"><i></i><i></i><i></i></span>
         <div><p class="small muted" id="risk-when">Ризик на завтра</p><p class="risk-level" id="risk-level">—</p><p id="risk-why"></p></div>
       </div>
+      <p class="note few" id="risk-few" hidden></p>
       <div class="chips" id="risk-factors"></div>
       <div class="env-tiles" id="env-line"></div>
       <p class="card-note risk-note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span id="risk-note"></span></p>
@@ -115,10 +122,15 @@
       <button class="seg active" data-range="365">Рік</button>
       <button class="seg" data-range="0">Усе</button>
     </div>
-    <p class="note" id="few-note" hidden>Поки мало записів — числа стануть точнішими з часом.</p>
+    <p class="note" id="few-note" hidden></p>
     <div class="stats" id="kpis"></div>
     <p class="note warn" id="med-warn" hidden></p>
+    <button class="btn ghost" id="rep-open" type="button">PDF для лікаря</button>
     <div class="card"><div class="card-head"><h3>Епізоди по місяцях</h3></div><p class="card-note">Стовпчик — епізоди. Точка — дні з таблеткою. Торкнись місяця, щоб побачити числа.</p><div class="chart" id="chart-months"></div></div>
+    <div class="card"><div class="card-head"><h3>Тиск за 30 днів</h3></div><p class="card-note">Лінія — середній тиск за день. Стовпчики знизу — зміна за добу.</p>
+      <div class="chart" id="chart-pressure"></div>
+      <div class="legend" id="pr-legend"><span><i class="lg-pain"></i>день болю</span><span><i class="lg-jump"></i>зміна від 4 гПа</span><span><i class="lg-calm"></i>менша зміна</span></div>
+      <p class="note" id="pr-sum" hidden></p></div>
     <div class="card"><div class="card-head"><h3>Календар</h3></div><p class="card-note">Кожна клітинка — день. Колір — сила болю. Торкнись дня, щоб відкрити його.</p>
       <div class="heat-wrap"><div class="heat-wd" aria-hidden="true"><span>Пн</span><span>Ср</span><span>Пт</span><span>Нд</span></div><div class="heat-scroll" id="heat-scroll"><div class="heat-months" id="heat-months" aria-hidden="true"></div><div class="heat" id="heat"></div></div></div>
       <div class="legend"><span><i class="lg-none"></i>до першого запису</span><span><i class="lg-ok"></i>без болю</span><span><i class="lg-l1"></i>слабкий 0–3</span><span><i class="lg-l2"></i>середній 4–6</span><span><i class="lg-l3"></i>сильний 7–10</span></div></div>
@@ -156,9 +168,21 @@
         <div class="chips mt8" id="city-results" aria-live="polite"></div>
       </div>
     </div>
+    <div class="card" id="push-card">
+      <h3>Сповіщення</h3>
+      <p class="card-note">З 22:00 до 07:00 NIMB мовчить.</p>
+      <label class="switch"><span>Завтра високий ризик<small>Увечері напередодні</small></span><input type="checkbox" id="push-risk"></label>
+      <div class="segmented" id="push-hour" role="group" aria-label="О котрій попереджати">
+        <button class="seg" type="button" data-h="18">18:00</button><button class="seg" type="button" data-h="19">19:00</button><button class="seg" type="button" data-h="20">20:00</button><button class="seg" type="button" data-h="21">21:00</button>
+      </div>
+      <label class="switch"><span>Чи допомогла таблетка<small>Через 2 години після таблетки. Якщо це ніч — після 07:00</small></span><input type="checkbox" id="push-relief"></label>
+      <p class="note" id="push-msg" role="status" hidden></p>
+      <button class="btn ghost" id="push-test" type="button" hidden>Надіслати пробне</button>
+    </div>
     <div class="card">
       <h3>Дані</h3>
       <p class="card-note">Імпорт щоденника з Notion (CSV). Експорт усіх записів. JSON — повна копія, з неї можна відновити записи.</p>
+      <button class="btn ghost" id="rep-open2" type="button">PDF для лікаря</button>
       <button class="btn ghost" id="import-btn" type="button">Імпортувати CSV з Notion</button>
       <input type="file" id="import-file" accept=".csv,text/csv" hidden>
       <div class="row">
@@ -243,6 +267,22 @@
   </div>
 </dialog>
 
+<!-- лист: PDF для лікаря -->
+<dialog class="sheet" id="rep-sheet" aria-labelledby="rep-title">
+  <div class="sheet-body">
+    <div class="grabber"></div>
+    <div class="sheet-head"><h2 id="rep-title">PDF для лікаря</h2><button class="x-btn" type="button" data-close aria-label="Закрити"><svg width="20" height="20" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <p>Одна сторінка A4: дні болю, сила, таблетки й чи допомогли, тригери. Нотатки у файл не потрапляють.</p>
+    <div class="field"><span>Період</span>
+      <div class="segmented" id="rep-range" role="group" aria-label="Період"><button class="seg" type="button" data-m="1">1 місяць</button><button class="seg" type="button" data-m="3">3 місяці</button><button class="seg" type="button" data-m="6">6 місяців</button></div></div>
+    <label class="field"><span>Імʼя для лікаря · необовʼязково</span><input type="text" id="rep-name" maxlength="60" autocomplete="name"></label>
+    <p class="note" id="rep-few" hidden></p>
+    <p class="note error" id="rep-err" role="alert" hidden></p>
+    <button class="btn primary" id="rep-save" type="button">Завантажити PDF</button>
+    <button class="btn ghost" id="rep-share" type="button" hidden>Поділитися</button>
+  </div>
+</dialog>
+
 <!-- лист: імпорт -->
 <dialog class="sheet" id="imp-sheet" aria-labelledby="imp-title">
   <div class="sheet-body">
@@ -273,6 +313,7 @@
 <script src="tags.js"></script>
 <script src="env.js"></script>
 <script src="charts.js"></script>
+<script src="pdf.js"></script>
 <script src="app.js"></script>
 <script>
   if ("serviceWorker" in navigator && location.protocol === "https:") {

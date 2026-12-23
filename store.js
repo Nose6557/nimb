@@ -145,6 +145,7 @@
     useGuest() { wr(LS_GUEST, true); mode = "local"; },
     async signOut() {
       if (sb && mode === "supabase") {
+        await this.pushOff().catch(() => {});
         try { await sb.auth.signOut(); } catch {}
         // Записи не лишаються в браузері після виходу.
         try { localStorage.removeItem(kCache()); localStorage.removeItem(kQueue()); } catch {}
@@ -308,6 +309,27 @@
       try { localStorage.removeItem(kCache()); localStorage.removeItem(kQueue()); } catch {}
       try { await sb.auth.signOut({ scope: "local" }); } catch {}
       user = null; mode = "none";
+    },
+
+    /* ---------- сповіщення ----------
+       Підписка браузера лежить у push_subscriptions, розсилає функція push (міграція 004). */
+    async pushKey() {
+      const r = await fetch(cfg.PUSH_URL);
+      if (!r.ok) throw new Error("Сервер сповіщень зараз недоступний. Спробуй пізніше.");
+      return (await r.json()).key;
+    },
+    async pushSave(row) { must(await sb.from("push_subscriptions").upsert(row, { onConflict: "user_id,endpoint" })); },
+    async pushOff() {
+      const reg = "serviceWorker" in navigator && (await navigator.serviceWorker.getRegistration());
+      const sub = reg && reg.pushManager && (await reg.pushManager.getSubscription());
+      if (!sub) return;
+      if (mode === "supabase") await sb.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
+      await sub.unsubscribe();
+    },
+    async pushTest() {
+      const { data, error } = await sb.functions.invoke("push", { body: { job: "test" } });
+      if (error) throw new Error("Не вдалося надіслати. Спробуй пізніше.");
+      return data.sent;
     },
 
     /* ---------- налаштування: тема й місце ----------

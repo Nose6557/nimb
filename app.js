@@ -206,7 +206,7 @@
   async function reload() {
     try { [S.episodes, S.okDays] = await Promise.all([Store.list(), Store.okDays()]); }
     catch (e) { fail(e); }
-    renderHome(); renderHistory(); renderNet();
+    renderHome(); renderHistory(); renderNet(); openHash();
     if (Object.keys(S.env).length) { S.model = Env.analyze(S.episodes, S.env); renderRisk(); }
     if ($("#screen-stats").classList.contains("active")) renderStats();
   }
@@ -214,13 +214,13 @@
     try {
       S.place = await Env.place(S.prefs);
       renderLocNow();
-      const first = S.episodes.length ? dayKey(new Date(S.episodes[S.episodes.length - 1].started_at)) : shift(today(), -30);
-      const r = await Env.load(S.place, first);
+      const first = S.episodes.length ? dayKey(new Date(S.episodes[S.episodes.length - 1].started_at)) : today();
+      const r = await Env.load(S.place, first < shift(today(), -30) ? first : shift(today(), -30)); // щонайменше 30 днів — для графіка тиску
       S.env = r.days; S.envErrors = r.errors;
     } catch (e) { S.envErrors = [String(e)]; }
     S.model = Env.analyze(S.episodes, S.env);
-    renderRisk();
-    if ($("#screen-stats").classList.contains("active")) renderFactors();
+    renderRisk(); pushSync();
+    if ($("#screen-stats").classList.contains("active")) { renderFactors(); renderPressure(); }
   }
 
   /* ---------- головна ---------- */
@@ -229,6 +229,7 @@
     const d = new Date();
     $("#home-date").textContent = `${WD[(d.getDay() + 6) % 7]}, ${d.getDate()} ${MON_SHORT[d.getMonth()]}`;
     renderList($("#recent-list"), S.episodes.slice(0, 3), true);
+    renderRelief();
   }
   $("#btn-pain").addEventListener("click", async () => {
     const now = new Date();
@@ -264,13 +265,13 @@
     if (!r) {
       card.dataset.level = ""; $("#risk-level").textContent = "—";
       why.textContent = S.envErrors.length ? "Не вдалося завантажити погоду. Перевір інтернет." : "Завантажую погоду…";
-      note.textContent = ""; note.parentElement.hidden = true; return;
+      note.textContent = ""; note.parentElement.hidden = true; $("#risk-few").hidden = true; return;
     }
     card.dataset.level = r.level;
     $("#risk-level").textContent = Env.LEVEL[r.level];
     const names = r.factors.map((f) => f.label.toLowerCase()).join(", ");
     why.textContent = r.level !== "low"
-      ? `${r.factors.map((f) => f.label).join(", ")}. У такі дні болить у ${fmtN(r.mult, 1)} раза частіше, ніж зазвичай.`
+      ? `${r.factors.map((f) => f.label).join(", ")}. ${m.analyzed ? `У такі дні в тебе болить приблизно у ${fmtN(r.mult, 1)} раза частіше, ніж зазвичай.` : "За загальною оцінкою, у такі дні голова болить частіше."}`
       : r.factors.length ? `Є слабкі чинники (${names}), але ризик майже такий, як у звичайний день.` : "Нічого незвичного в погоді.";
     if (r.level !== "low") r.factors.forEach((f) => { const c = document.createElement("span"); c.className = "chip static"; c.textContent = f.label; chips.appendChild(c); });
     [0, 1, 2].forEach((i) => {
@@ -302,11 +303,65 @@
       line.appendChild(t);
     });
     note.parentElement.hidden = false;
-    note.textContent = (m.analyzed
-      ? `Модель навчена на ${m.n} днях, з них з болем — ${m.e}.`
-      : "Поки мало днів з погодою — беру загальновідомі зв'язки і поступово підлаштовуюсь під тебе.")
+    const few = $("#risk-few"); few.hidden = m.analyzed;
+    if (!m.analyzed) few.textContent = "Твоїх даних замало. " + needText(m) + " Поки що це загальна оцінка, а не про тебе.";
+    note.textContent = (m.analyzed ? `Оцінка за твоїми даними: ${pl(m.n, "день", "дні", "днів")}, з них з болем — ${m.e}.` : "Це підказка, а не медичний висновок.")
       + (S.envErrors.length ? " Частина даних тимчасово недоступна." : "");
   }
+
+  // «Є 12 з 30 днів і 2 з 5 днів болю.»
+  function needText(m) {
+    const N = Env.NEED, bits = [];
+    if (m.n < N.days) bits.push(`${m.n} з ${N.days} днів щоденника`);
+    if (m.e < N.eps) bits.push(`${m.e} з ${N.eps} днів болю`);
+    return `Є ${bits.join(" і ")}.`;
+  }
+
+  /* ---------- «Чи допомогла таблетка?» ----------
+     Через 2 години після останньої таблетки й до 48 годин. Відповідь пишеться в relief запису. */
+  const RELIEF_AFTER = 2 * 3600e3, RELIEF_UNTIL = 48 * 3600e3, LS_SKIP = "nimb_relief_skip";
+  const skipped = () => { try { return JSON.parse(localStorage.getItem(LS_SKIP) || "[]"); } catch { return []; } };
+  const lastMed = (e) => Math.max(0, ...(e.meds || []).map((m) => (m.at ? +new Date(m.at) : 0)));
+  let reliefEp = null;
+  function renderRelief() {
+    const card = $("#relief-card"), skip = skipped(), now = Date.now();
+    reliefEp = S.episodes.find((e) => { const t = lastMed(e), age = now - t; return t && !e.relief && age >= RELIEF_AFTER && age <= RELIEF_UNTIL && !skip.includes(e.id); }) || null;
+    card.hidden = !reliefEp;
+    if (!reliefEp) return;
+    const d = new Date(lastMed(reliefEp)), k = dayKey(d);
+    const names = [...new Set(reliefEp.meds.map((m) => T.meds[m.name] || m.name))].join(", ");
+    $("#relief-sub").textContent = `${names}, ${k === today() ? "сьогодні" : k === shift(today(), -1) ? "вчора" : dmy(d)} о ${hm(d)}`;
+    const row = $("#relief-row"); row.innerHTML = "";
+    Object.entries(T.relief).forEach(([v, label]) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "btn ghost"; b.textContent = label;
+      b.onclick = () => { $$(".btn", row).forEach((x) => (x.disabled = true)); answerRelief(reliefEp, v); };
+      row.appendChild(b);
+    });
+  }
+  async function answerRelief(e, v) {
+    try { await Store.update(e.id, { ...e, relief: v }); await reload(); toast("Записано"); } catch (err) { fail(err); renderRelief(); }
+  }
+  $("#relief-skip").addEventListener("click", () => {
+    try { localStorage.setItem(LS_SKIP, JSON.stringify([...skipped(), reliefEp.id].slice(-50))); } catch {}
+    renderRelief();
+  });
+  setInterval(() => { if (!document.hidden && Store.mode !== "none") renderRelief(); }, 60e3);
+  // Перехід зі сповіщення: #relief=ID[&answer=yes|no] або #risk=1.
+  let pendingHash = /^#(relief|risk)=/.test(location.hash) ? location.hash : "";
+  function openHash() {
+    if (!pendingHash || Store.mode === "none") return;
+    const q = new URLSearchParams(pendingHash.slice(1)); pendingHash = "";
+    if (location.hash) history.replaceState(null, "", location.pathname);
+    go("home");
+    if (q.has("risk")) { const h = new Date().getHours(); S.riskDay = h >= 17 ? 1 : 0; renderRisk(); $("#risk-card").scrollIntoView({ block: "center" }); return; }
+    const e = S.episodes.find((x) => x.id === q.get("relief"));
+    if (!e) return;
+    if (["yes", "no"].includes(q.get("answer"))) answerRelief(e, q.get("answer"));
+    else if (reliefEp !== e) openSheet(e);
+  }
+  if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (ev) => {
+    if (ev.data && ev.data.nimb === "open" && /^#(relief|risk)=/.test(ev.data.hash)) { pendingHash = ev.data.hash; if (Store.mode !== "none") reload(); }
+  });
 
   /* ---------- список записів ---------- */
   function epTitle(e) {
@@ -477,7 +532,9 @@
     try {
       if (editing) await Store.update(editing.id, data); else await Store.add(data);
       const d = dayKey(new Date(start)); if (S.okDays.includes(d)) await Store.unmarkOk(d);
-      sheet.close(); await reload(); toast("Збережено");
+      sheet.close(); await reload();
+      const due = lastMed(data) + RELIEF_AFTER;
+      toast(!data.relief && due > Date.now() ? `Збережено. О ${hm(due)} запитаю, чи допомогла таблетка` : "Збережено");
     } catch (e) { console.error(e); sheetErr("#ep-err", "Не вдалося зберегти. " + (e.message || "")); } finally { busy(btn, false); }
   });
   $("#ep-del").addEventListener("click", async () => {
@@ -503,23 +560,26 @@
     const box = $("#kpis"); box.innerHTML = "";
     const now = Date.now();
     const lastN = (a, b) => all.filter((e) => { const x = now - new Date(e.started_at); return x >= a * 864e5 && x < b * 864e5; });
+    const spanAll = all.length ? (now - new Date(all[all.length - 1].started_at)) / 864e5 : 0;
     const c30 = lastN(0, 30).length, p30 = lastN(30, 60).length;
-    const spanDays = eps.length ? Math.max(30, (now - new Date(eps[eps.length - 1].started_at)) / 864e5) : 30;
+    const spanDays = eps.length ? Math.max(1, (now - new Date(eps[eps.length - 1].started_at)) / 864e5) : 0;
     const days = [...new Set(eps.map((e) => dayKey(new Date(e.started_at))))].sort();
     const gaps = days.slice(1).map((d, i) => (new Date(d) - new Date(days[i])) / 864e5).sort((a, b) => a - b);
     const med = gaps.length ? (gaps.length % 2 ? gaps[(gaps.length - 1) / 2] : (gaps[gaps.length / 2 - 1] + gaps[gaps.length / 2]) / 2) : null;
     const medDays30 = new Set(lastN(0, 30).filter((e) => e.meds && e.meds.length).map((e) => dayKey(new Date(e.started_at)))).size;
+    const FEW = 5; // менше записів — не рахуємо середніх і відсотків
     const rel = eps.filter((e) => e.relief); const relYes = rel.filter((e) => e.relief === "yes").length;
     const ints = eps.filter((e) => e.intensity != null);
     box.append(
-      kpi("Епізодів", fmtN(eps.length), `≈ ${fmtN(eps.length / (spanDays / 30.4), 1)} на місяць`),
-      kpi("За 30 днів", fmtN(c30), p30 ? `${c30 - p30 > 0 ? "+" : ""}${c30 - p30} до попередніх 30` : "", c30 > p30 ? "up" : c30 < p30 ? "down" : ""),
-      kpi("Пауза, медіана", med != null ? fmtN(med) : "—", "днів між епізодами"),
+      kpi("Епізодів", fmtN(eps.length), spanDays >= 30 ? `≈ ${fmtN(eps.length / (spanDays / 30.4), 1)} на місяць` : "менше місяця записів"),
+      kpi("За 30 днів", fmtN(c30), spanAll >= 60 ? `${c30 - p30 > 0 ? "+" : ""}${c30 - p30} до попередніх 30` : "порівняю через 60 днів записів", spanAll < 60 ? "" : c30 > p30 ? "up" : c30 < p30 ? "down" : ""),
+      kpi("Пауза, медіана", gaps.length >= FEW - 1 ? fmtN(med) : "—", gaps.length >= FEW - 1 ? "днів між днями болю" : `замало: ${days.length} з ${FEW} днів болю`),
       kpi("Дні з таблеткою", fmtN(medDays30), "за 30 днів"),
-      kpi("Таблетка допомогла", rel.length ? fmtN((relYes / rel.length) * 100) + "%" : "—", rel.length ? `з ${pl(rel.length, "відмітки", "відміток", "відміток")}` : "відмічай у записі"),
-      kpi("Сила, середня", ints.length ? fmtN(ints.reduce((s, e) => s + e.intensity, 0) / ints.length, 1) : "—", ints.length ? `з 10 · ${pl(ints.length, "запис", "записи", "записів")}` : ""),
+      kpi("Таблетка допомогла", rel.length >= FEW ? fmtN((relYes / rel.length) * 100) + "%" : rel.length ? `${relYes} з ${rel.length}` : "—", rel.length >= FEW ? `з ${pl(rel.length, "відповіді", "відповідей", "відповідей")}` : rel.length ? "замало для відсотка" : "ще немає відповідей"),
+      kpi("Сила, середня", ints.length >= FEW ? fmtN(ints.reduce((s, e) => s + e.intensity, 0) / ints.length, 1) : "—", ints.length < FEW ? `замало: ${ints.length} з ${FEW} оцінок` : ints.length ? `з 10 · ${pl(ints.length, "запис", "записи", "записів")}` : ""),
     );
-    $("#few-note").hidden = !(all.length && all.length < 5);
+    const fn = $("#few-note"); fn.hidden = !eps.length || eps.length >= 10;
+    fn.textContent = `За цей період лише ${pl(eps.length, "запис", "записи", "записів")}. Для висновків про час, дні тижня й тригери треба хоча б 10. Поки це просто підрахунок.`;
     const w = $("#med-warn");
     w.hidden = medDays30 < 10;
     w.textContent = "10 і більше днів з таблеткою за місяць. Часті знеболювальні самі можуть викликати головний біль — варто обговорити це з лікарем.";
@@ -566,22 +626,47 @@
     const md = {}; eps.forEach((e) => (e.meds || []).forEach((m) => (md[m.name] = (md[m.name] || 0) + 1)));
     const noMed = eps.filter((e) => !e.meds || !e.meds.length).length;
     Charts.hbars($("#b-meds"), [...Object.entries(md).sort((a, b) => b[1] - a[1]).map(([k, n]) => ({ label: k, n })), { label: "Без таблетки", n: noMed, muted: true }]);
-    renderFactors();
+    renderFactors(); renderPressure();
+  }
+  // Тиск за 30 днів і дні болю. Підсумок словами — лише коли обох видів днів вистачає.
+  function renderPressure() {
+    const box = $("#chart-pressure"), sum = $("#pr-sum"), t = today(), rows = [];
+    const first = S.episodes.length ? dayKey(new Date(S.episodes[S.episodes.length - 1].started_at)) : null;
+    for (let i = 29; i >= 0; i--) {
+      const day = shift(t, -i), e = S.env[day] || {}, eps = S.episodes.filter((x) => dayKey(new Date(x.started_at)) === day), ints = eps.map((x) => x.intensity).filter((x) => x != null);
+      rows.push({ day, title: dmy(new Date(day + "T12:00:00")), p: e.pressure_mean ?? null, d: e.pressure_delta ?? null, pain: eps.length > 0, int: ints.length ? Math.max(...ints) : null, known: !!first && day >= first });
+    }
+    const has = rows.filter((r) => r.p != null).length >= 2;
+    $("#pr-legend").hidden = !has; sum.hidden = !has;
+    if (!has) { box.innerHTML = `<p class="empty">${S.envErrors.length ? "Дані про тиск зараз недоступні." : "Завантажую тиск…"}</p>`; return; }
+    Charts.pressure(box, rows, (day) => { const e = S.episodes.find((x) => dayKey(new Date(x.started_at)) === day); if (e) openSheet(e); });
+    const k = rows.filter((r) => r.known && r.d != null), jump = k.filter((r) => Math.abs(r.d) >= 4), calm = k.filter((r) => Math.abs(r.d) < 4), pain = (a) => a.filter((r) => r.pain).length;
+    const facts = `Дні зі стрибком від 4 гПа: боліло ${pain(jump)} з ${jump.length}. Інші дні: ${pain(calm)} з ${calm.length}.`;
+    const nPain = pain(k);
+    if (!nPain) sum.textContent = "За ці 30 днів немає днів болю, тож порівнювати нічого.";
+    else if (jump.length < 5 || calm.length < 5 || nPain < 5) sum.textContent = facts + " Замало днів, щоб робити висновок.";
+    else {
+      const a = pain(jump) / jump.length, b = pain(calm) / calm.length;
+      sum.textContent = facts + (a >= b * 1.5 && a - b >= 0.15 ? " Цього місяця біль частіше збігався зі стрибками тиску. Це збіг, а не доказ причини." : b >= a * 1.5 && b - a >= 0.15 ? " Цього місяця біль частіше був у дні без стрибків." : " Помітної різниці немає.");
+    }
   }
   function renderFactors() {
     const box = $("#factors"), note = $("#factors-note"); box.innerHTML = "";
     const m = S.model;
     if (!m || !Object.keys(S.env).length) { note.textContent = S.envErrors.length ? "Погода зараз недоступна." : "Завантажую погоду за дні з записами…"; return; }
     if (!m.n) { note.textContent = "Додай записи — і тут з'явиться порівняння з погодою."; return; }
-    note.textContent = `Звичайний день: болить у ${fmtN(m.p0 * 100)}% днів. Порівнюю ${m.n} днів з погодою, з них з болем — ${m.e}. «×1,5» — болить у півтора раза частіше.`;
-    m.factors.slice().sort((a, b) => b.rr - a.rr).forEach((f) => {
+    if (!m.analyzed) note.textContent = `Замало даних, щоб сказати, що впливає саме на тебе. ${needText(m)}`;
+    else note.textContent = `Звичайний день: болить у ${fmtN(m.p0 * 100)}% днів. Порівнюю ${m.n} днів з погодою, з них з болем — ${m.e}. «×1,5» — болить у півтора раза частіше.`;
+    // Спершу те, про що вже можна говорити. Решта — без числа: скільки днів є і скільки треба.
+    const ready = (f) => m.analyzed && f.strength !== "little";
+    m.factors.slice().sort((a, b) => ready(b) - ready(a) || (ready(a) ? b.rr - a.rr : b.nf - a.nf)).forEach((f) => {
       const d = document.createElement("div"); d.className = "factor";
-      const x = f.rr >= 1.15 ? "up" : f.rr <= 0.87 ? "down" : "flat";
+      const ok = ready(f), x = !ok ? "wait" : f.rr >= 1.15 ? "up" : f.rr <= 0.87 ? "down" : "flat";
       d.innerHTML = `<b></b><span class="x ${x}"></span><span class="d"></span>`;
       d.children[0].textContent = f.label;
-      d.children[1].textContent = "×" + fmtN(f.rr, 1) + (x === "down" ? " · рідше" : "");
+      d.children[1].textContent = !ok ? "замало даних" : "×" + fmtN(f.rr, 1) + (x === "down" ? " · рідше" : "");
       d.children[2].textContent = (f.nf ? `Болить у ${f.ef} з ${f.nf} таких днів. ` : "Таких днів ще не було. ") +
-        (f.strength === "little" ? "Даних мало — оцінка близька до загальновідомої. " : f.strength === "some" ? "Даних поки небагато. " : "") + `Умова: ${f.hint}.`;
+        (f.nf < Env.NEED.factorDays ? `Треба хоча б ${Env.NEED.factorDays}. ` : ok && f.strength === "some" ? "Оцінка приблизна: днів поки небагато. " : "") + `Умова: ${f.hint}.`;
       box.appendChild(d);
     });
   }
@@ -595,6 +680,7 @@
     $("#acc-btn").textContent = Store.mode === "supabase" ? "Вийти" : "Увійти або створити акаунт";
     $("#acc-pass").hidden = Store.mode !== "supabase";
     $("#delacc-btn").hidden = Store.mode !== "supabase";
+    renderPush();
     $("#ver").textContent = `Версія ${NIMB_VERSION}.`;
   }
   function renderLocNow() {
@@ -718,6 +804,136 @@
       $("#imp-sheet").close(); await reload(); toast(`Імпортовано: ${pl(n, "запис", "записи", "записів")}`); loadEnv();
     } catch (e) { fail(e); } finally { busy(btn, false); }
   });
+
+  /* ---------- сповіщення ---------- */
+  const LS_PUSH = "nimb_push";
+  const pushPrefs = () => { try { return { risk: false, hour: 20, relief: false, ...JSON.parse(localStorage.getItem(LS_PUSH) || "{}") }; } catch { return { risk: false, hour: 20, relief: false }; } };
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const pushOk = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  function pushMsg(text, cls) { const m = $("#push-msg"); m.textContent = text || ""; m.className = "note " + (cls || ""); m.hidden = !text; }
+  function renderPush() {
+    const p = pushPrefs();
+    const why = Store.mode !== "supabase" ? "Сповіщення надсилає сервер, тому потрібен акаунт. Питання про таблетку й без нього зʼявиться на головній."
+      : isIOS && !pushOk ? "На iPhone спершу додай NIMB на головний екран: «Поділитися» → «На головний екран». Потім відкрий його звідти."
+      : !pushOk ? "Цей браузер не підтримує сповіщень."
+      : Notification.permission === "denied" ? "Сповіщення заборонено в налаштуваннях браузера. Дозволь їх для цього сайту й онови сторінку." : "";
+    const on = !why && Notification.permission === "granted";
+    $("#push-risk").checked = on && p.risk; $("#push-relief").checked = on && p.relief;
+    $("#push-risk").disabled = $("#push-relief").disabled = !!why;
+    $("#push-hour").hidden = !(on && p.risk); $("#push-test").hidden = !(on && (p.risk || p.relief));
+    $$("#push-hour .seg").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.h === p.hour));
+    pushMsg(why);
+  }
+  const b64u = (s) => Uint8Array.from(atob((s + "=".repeat((4 - (s.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+  // Надіслати серверу підписку, місце й коефіцієнти прогнозу (без записів).
+  async function pushSend(p) {
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(await Store.pushKey()) });
+    const k = sub.toJSON().keys, m = S.model, row = {
+      endpoint: sub.endpoint, p256dh: k.p256dh, auth: k.auth, tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Kyiv",
+      risk_on: p.risk, risk_hour: p.hour, relief_on: p.relief,
+    };
+    if (S.place) Object.assign(row, { lat: S.place.lat, lon: S.place.lon });
+    if (m) row.model = { enough: m.analyzed, rr: Object.fromEntries(m.factors.map((f) => [f.id, Math.round(f.rr * 1000) / 1000])) };
+    await Store.pushSave(row);
+  }
+  async function pushSet(patch) {
+    const p = { ...pushPrefs(), ...patch }, boxes = [$("#push-risk"), $("#push-relief")];
+    pushMsg(""); boxes.forEach((b) => (b.disabled = true));
+    let err = "";
+    try {
+      if (p.risk || p.relief) {
+        if ((await Notification.requestPermission()) === "granted") { await pushSend(p); localStorage.setItem(LS_PUSH, JSON.stringify(p)); }
+      } else { await Store.pushOff(); localStorage.setItem(LS_PUSH, JSON.stringify(p)); }
+    } catch (e) { console.error(e); err = /[а-яіїєґ]/i.test(e.message || "") ? e.message : navigator.onLine ? "Не вдалося змінити сповіщення. Спробуй ще раз." : "Немає інтернету. Спробуй пізніше."; }
+    renderPush(); if (err) pushMsg(err, "error");
+  }
+  // Тихо оновити місце й модель на сервері, коли застосунок відкрили.
+  function pushSync() {
+    const p = pushPrefs();
+    if (Store.mode === "supabase" && pushOk && Notification.permission === "granted" && (p.risk || p.relief) && navigator.onLine) pushSend(p).catch((e) => console.warn("push", e));
+  }
+  $("#push-risk").addEventListener("change", (ev) => pushSet({ risk: ev.target.checked }));
+  $("#push-relief").addEventListener("change", (ev) => pushSet({ relief: ev.target.checked }));
+  $$("#push-hour .seg").forEach((b) => b.addEventListener("click", () => pushSet({ hour: +b.dataset.h })));
+  $("#push-test").addEventListener("click", async () => {
+    const b = $("#push-test"); b.disabled = true;
+    try { const n = await Store.pushTest(); pushMsg(n ? "Надіслано. Якщо не зʼявилось, перевір дозвіл на сповіщення в системі." : "Не вдалося доставити. Вимкни й увімкни сповіщення ще раз.", n ? "ok" : "error"); }
+    catch (e) { pushMsg(e.message, "error"); } finally { b.disabled = false; }
+  });
+
+  /* ---------- PDF для лікаря ---------- */
+  let repM = 3;
+  const repStart = () => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(1); d.setMonth(d.getMonth() - repM + 1); return dayKey(d); };
+  function repEps() { const from = repStart(); return S.episodes.filter((e) => dayKey(new Date(e.started_at)) >= from); }
+  function repPaint() {
+    $$("#rep-range .seg").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.m === repM));
+    const n = new Set(repEps().map((e) => dayKey(new Date(e.started_at)))).size, f = $("#rep-few");
+    f.hidden = n >= 5; f.textContent = n ? `За цей період лише ${pl(n, "день", "дні", "днів")} болю. У файлі буде позначка, що даних замало.` : "За цей період немає записів болю.";
+    $("#rep-save").disabled = $("#rep-share").disabled = !n;
+    sheetErr("#rep-err", "");
+  }
+  function openReport() {
+    if (!S.episodes.length) return toast("Ще немає записів");
+    $("#rep-share").hidden = !(navigator.canShare && navigator.canShare({ files: [new File(["x"], "x.pdf", { type: "application/pdf" })] }));
+    repPaint(); $("#rep-sheet").showModal();
+  }
+  $("#rep-open").addEventListener("click", openReport); $("#rep-open2").addEventListener("click", openReport);
+  $$("#rep-range .seg").forEach((b) => b.addEventListener("click", () => { repM = +b.dataset.m; repPaint(); }));
+  function reportData() {
+    const eps = repEps(), t = today(), firstAll = dayKey(new Date(S.episodes[S.episodes.length - 1].started_at));
+    const from = repStart() > firstAll ? repStart() : firstAll; // до першого запису даних немає — не рахуємо це днями без болю
+    const kd = (e) => dayKey(new Date(e.started_at)), uniq = (a) => new Set(a).size;
+    const dm = (k) => { const d = new Date(k + "T12:00:00"); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`; };
+    const total = Math.round((new Date(t + "T12:00:00") - new Date(from + "T12:00:00")) / 864e5) + 1;
+    const painDays = uniq(eps.map(kd)), withMed = eps.filter((e) => e.meds && e.meds.length), medDays = uniq(withMed.map(kd));
+    const ints = eps.filter((e) => e.intensity != null), strong = uniq(eps.filter((e) => e.intensity >= 7).map(kd));
+    const avg = (a) => (a.length ? fmtN(a.reduce((s, e) => s + e.intensity, 0) / a.length, 1) : "—");
+    const per30 = (n) => (total >= 30 ? `≈ ${fmtN((n / total) * 30, 1)} на 30 днів` : `за ${pl(total, "день", "дні", "днів")}`);
+    const rel = withMed.filter((e) => e.relief), relC = (v) => rel.filter((e) => e.relief === v).length;
+    const months = [], rows = [];
+    for (let i = 0; i < repM; i++) {
+      const s = new Date(repStart() + "T12:00:00"); s.setMonth(s.getMonth() + i);
+      const key = dayKey(s).slice(0, 7), es = eps.filter((e) => kd(e).startsWith(key));
+      const cells = new Map(), rank = { ok: 0, l0: 1, l1: 2, l2: 3, l3: 4 }, days = new Date(s.getFullYear(), s.getMonth() + 1, 0).getDate();
+      for (let k = 1; k <= days; k++) { const d = `${key}-${pad(k)}`; if (d >= from && d <= t) cells.set(k, { l: "ok", med: false }); }
+      es.forEach((e) => { const c = cells.get(+kd(e).slice(8)); if (!c) return; const l = e.intensity == null ? "l0" : e.intensity <= 3 ? "l1" : e.intensity <= 6 ? "l2" : "l3"; if (rank[l] > rank[c.l]) c.l = l; if (e.meds && e.meds.length) c.med = true; });
+      if (!cells.size) continue;
+      const label = `${MON_FULL[s.getMonth()]} ${s.getFullYear()}`;
+      months.push({ label, first: (s.getDay() + 6) % 7, days, cells });
+      rows.push([label + (cells.size < days ? ` (${pl(cells.size, "день", "дні", "днів")})` : ""), uniq(es.map(kd)), uniq(es.filter((e) => e.intensity >= 7).map(kd)), uniq(es.filter((e) => e.meds && e.meds.length).map(kd)), avg(es.filter((e) => e.intensity != null))]);
+    }
+    const names = {}; withMed.forEach((e) => e.meds.forEach((m) => { (names[m.name] = names[m.name] || { eps: new Set(), n: 0 }).eps.add(e); names[m.name].n++; }));
+    const medRows = Object.entries(names).sort((a, b) => b[1].n - a[1].n).slice(0, 5).map(([k, v]) => { const a = [...v.eps], c = (r) => a.filter((e) => (e.relief || "") === r).length; return [T.meds[k] || k, uniq(a.map(kd)), v.n, c("yes"), c("partial"), c("no"), c("")]; });
+    const top = (fn, L) => { const m = {}; eps.forEach((e) => [].concat(fn(e) || []).forEach((k) => (m[k] = (m[k] || 0) + 1))); return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => `${(L[k] || k).toLowerCase()} — ${n}`).join(", ") || "не вказано"; };
+    const m = S.model, weather = m && m.analyzed ? m.factors.filter((f) => f.strength === "enough" && f.raw >= 1.3).sort((a, b) => b.raw - a.raw).slice(0, 2).map((f) => `${f.label.toLowerCase()}: боліло ${f.ef} з ${f.nf} таких днів`).join("; ") : "";
+    return {
+      title: "Щоденник головного болю", name: $("#rep-name").value.trim(), period: `${dm(from)} – ${dm(t)}`, made: `Складено ${dm(t)}`,
+      few: painDays < 5 || total < 30 ? `Даних замало для висновків: ${pl(total, "день", "дні", "днів")} щоденника, ${pl(painDays, "день", "дні", "днів")} болю.` : "",
+      kpis: [
+        [`${painDays} з ${total}`, "днів з болем", per30(painDays)],
+        [String(medDays), "днів з таблеткою", per30(medDays)],
+        [ints.length ? avg(ints) : "—", "середня сила з 10", `оцінено ${ints.length} з ${eps.length}`],
+        [String(strong), "днів сильного болю", "сила 7–10"],
+        [rel.length ? `${relC("yes")} з ${rel.length}` : "—", "таблетка допомогла", relC("partial") ? `ще ${relC("partial")} — частково` : rel.length ? "за відповідями" : "немає відповідей"],
+      ],
+      months, rows, meds: medRows,
+      facts: [["Де болить", top((e) => e.sides, T.sides)], ["Час початку", top((e) => e.onset, T.onset)], ["Тривалість", top((e) => durKey(e), T.duration)], ["Нудота", `${eps.filter((e) => e.nausea).length} з ${pl(eps.length, "запису", "записів", "записів")}`], ["Тригери зі слів пацієнта", top((e) => e.triggers, T.triggers)], ...(weather ? [["Погода, увесь щоденник", weather]] : [])],
+      foot: `Складено автоматично із записів пацієнта в застосунку NIMB. День без запису вважається днем без болю. Числа біля ознак — кількість записів (усього ${eps.length}). Це не медичний висновок.`,
+    };
+  }
+  async function makeReport(btn, share) {
+    sheetErr("#rep-err", ""); busy(btn, true);
+    try {
+      const blob = await Report.build(reportData()), name = `nimb-${stamp()}.pdf`;
+      if (share) await navigator.share({ files: [new File([blob], name, { type: "application/pdf" })] });
+      else { download(name, blob, "application/pdf"); $("#rep-sheet").close(); toast("PDF збережено"); }
+    } catch (e) { if (e.name !== "AbortError") { console.error(e); sheetErr("#rep-err", /[а-яіїєґ]/i.test(e.message || "") ? e.message : "Не вдалося створити PDF. Спробуй «Завантажити PDF»."); } }
+    finally { busy(btn, false); }
+  }
+  $("#rep-save").addEventListener("click", () => makeReport($("#rep-save"), false));
+  $("#rep-share").addEventListener("click", () => makeReport($("#rep-share"), true));
 
   /* ---------- експорт ---------- */
   function download(name, text, type) {

@@ -30,6 +30,7 @@
     { id: "kp", label: "Магнітна буря", prior: 1.2, test: (d) => d.kp_max != null && d.kp_max >= 5, hint: "індекс Kp 5 і вище" },
     { id: "pm", label: "Брудне повітря", prior: 1.2, test: (d) => d.pm25_mean != null && d.pm25_mean >= 25, hint: "PM2.5 від 25 мкг/м³ за добу" },
   ];
+  const NEED = { days: 30, eps: 5, factorDays: 4 };
   const SHRINK = 12; // скільки «уявних днів» тягнуть оцінку до prior
 
   /* ---------- місце ---------- */
@@ -79,7 +80,10 @@
     }
     // свіжі дні й прогноз
     if (Date.now() - c.recent_at > 3 * 3600e3 || !c.days[end]) {
-      jobs.push(fetchRange(p, shift(today, -7), end).then((j) => { j.days.forEach((d) => (c.days[d.day] = d)); (j.errors || []).forEach((e) => errors.push(e)); c.recent_at = Date.now(); if (!c.have_from) c.have_from = shift(today, -7); }));
+      // Якщо застосунок довго не відкривали — беремо й пропущені дні, інакше в історії буде дірка.
+      const last = c.recent_at ? shift(dayKey(new Date(c.recent_at)), -7) : null;
+      const from = last && last < shift(today, -7) ? last : shift(today, -7);
+      jobs.push(fetchRange(p, from, end).then((j) => { j.days.forEach((d) => (c.days[d.day] = d)); (j.errors || []).forEach((e) => errors.push(e)); c.recent_at = Date.now(); if (!c.have_from) c.have_from = shift(today, -7); }));
     }
     const res = await Promise.allSettled(jobs);
     res.forEach((r) => { if (r.status === "rejected") errors.push(String(r.reason)); });
@@ -105,10 +109,11 @@
       const rate = (ef + SHRINK * p0 * f.prior) / (nf + SHRINK);
       const rr = rate / p0;
       const raw = nf ? ef / nf / p0 : null;
-      const strength = nf >= 10 && ef >= 3 ? "enough" : nf >= 4 ? "some" : "little";
+      const strength = nf >= 10 && ef >= 3 ? "enough" : nf >= NEED.factorDays ? "some" : "little";
       return { ...f, nf, ef, rr, raw, strength };
     });
-    return { n, e, p0, factors, analyzed: n >= 30 };
+    // Скільки треба, щоб говорити саме про цю людину, а не загалом.
+    return { n, e, p0, factors, analyzed: n >= NEED.days && e >= NEED.eps };
   }
   function riskFor(dayEnv, model) {
     if (!dayEnv) return null;
@@ -120,5 +125,5 @@
   }
   const LEVEL = { low: "Низький", mid: "Середній", high: "Високий" };
 
-  window.Env = { FACTORS, LEVEL, place, searchCity, load, analyze, riskFor, dayKey, shift };
+  window.Env = { FACTORS, NEED, LEVEL, place, searchCity, load, analyze, riskFor, dayKey, shift };
 })();
