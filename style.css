@@ -346,6 +346,7 @@ button:focus-visible,a:focus-visible,.btn:focus-visible,[tabindex]:focus-visible
 .tab.active{color:var(--accent)}
 /* активна іконка — залита (лише в капсулі) */
 @media (max-width:1023.98px){
+  .tab-label{display:block; max-width:64px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}   /* довгий підпис — з «…» */
   .tab.active[data-go="home"] path,.tab.active[data-go="history"] circle,.tab.active[data-go="settings"] path{fill:currentColor}
   .tab.active[data-go="history"] svg{stroke-width:2.6}
   .tab.active[data-go="stats"] svg{stroke-width:3}
