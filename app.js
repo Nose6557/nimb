@@ -106,7 +106,11 @@
   /* ---------- навігація ---------- */
   function go(name) {
     $$(".screen").forEach((s) => s.classList.toggle("active", s.id === "screen-" + name));
-    $$(".tab").forEach((t) => t.classList.toggle("active", t.dataset.go === name));
+    $$(".tab").forEach((t, i) => {
+      const on = t.dataset.go === name;
+      t.classList.toggle("active", on);
+      if (on) { t.setAttribute("aria-current", "page"); $("#tabs").style.setProperty("--i", i); } else t.removeAttribute("aria-current");
+    });
     const app = name !== "auth" && name !== "reset";
     $("#tabs").hidden = !app; document.body.classList.toggle("no-tabs", !app);
     if (name === "stats") renderStats();
