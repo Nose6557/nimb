@@ -371,6 +371,7 @@
   function epTitle(e) {
     const bits = [T.onset[e.onset] || "Біль"];
     if (e.meds && e.meds.length) bits.push(e.meds.length > 1 ? `${e.meds.length} таблетки` : e.meds[0].name);
+    if (T.typeShort[e.type]) bits.push(T.typeShort[e.type]);
     return bits.join(" · ");
   }
   function renderList(box, items, compact) {
@@ -405,9 +406,9 @@
   }));
   function renderHistory() {
     const q = $("#hist-q").value.trim().toLowerCase();
-    const fOk = (e) => histF === "" || (histF === "strong" && e.intensity >= 7) || (histF === "meds" && e.meds && e.meds.length);
+    const fOk = (e) => histF === "" || (histF === "strong" && e.intensity >= 7) || (histF === "meds" && e.meds && e.meds.length) || (histF === "aura" && e.type === "migraine_aura");
     // Дні без запису — дні без болю, окремо їх не показуємо.
-    const items = S.episodes.filter((e) => fOk(e) && (!q || [e.note, epTitle(e), ...(e.triggers || []).map((x) => T.triggers[x])].join(" ").toLowerCase().includes(q))).map((e) => ({ at: e.started_at, e }));
+    const items = S.episodes.filter((e) => fOk(e) && (!q || [e.note, epTitle(e), T.type[e.type], ...(e.type === "migraine_aura" ? ["аура", ...(e.aura || []).map((x) => T.aura[x])] : []), ...(e.triggers || []).map((x) => T.triggers[x])].join(" ").toLowerCase().includes(q))).map((e) => ({ at: e.started_at, e }));
     $("#hist-count").textContent = S.episodes.length ? pl(S.episodes.length, "запис", "записи", "записів") : "";
     const box = $("#hist-list"); box.innerHTML = "";
     if (!items.length) { box.innerHTML = `<p class="empty">${Store.stale && !S.episodes.length ? "Не вдалося завантажити записи. Перевір інтернет." : S.episodes.length ? "Нічого не знайшов" : "Поки немає записів. Можна імпортувати щоденник у Налаштуваннях."}</p>`; return; }
@@ -447,7 +448,7 @@
           else form.meds.push({ name: k, at: sheetLive || editing ? new Date().toISOString() : fromLocalInput($("#ep-start").value) || new Date().toISOString() });
           $("#ep-relief-f").hidden = !form.meds.length;
           renderMedTimes();
-        } else if (opts.single) form[name] = form[name] === k ? null : k;
+        } else if (opts.single) { form[name] = form[name] === k ? null : k; if (name === "type") $("#ep-aura-f").hidden = form.type !== "migraine_aura"; }
         else form[name] = form[name].includes(k) ? form[name].filter((x) => x !== k) : [...form[name], k];
         $$(".chip", box).forEach((c) => c._paint());
       };
@@ -486,6 +487,7 @@
       started_at: e ? e.started_at : now.toISOString(), ended_at: e ? e.ended_at : null, duration: e ? durKey(e) : null,
       intensity: e ? e.intensity : null, sides: [...((e && e.sides) || [])], meds: ((e && e.meds) || []).map((m) => ({ ...m })),
       relief: e ? e.relief : null, triggers: [...((e && e.triggers) || [])], nausea: !!(e && e.nausea), note: (e && e.note) || "",
+      type: (e && e.type) || null, aura: [...((e && e.aura) || [])],
       onset: e ? e.onset : null, source: e ? e.source : "app",
     };
     sheetLive = !!opt.live;
@@ -499,6 +501,7 @@
     $("#ep-nausea").checked = form.nausea;
     $("#ep-note").value = form.note;
     chipGroup("sides", T.sides); chipGroup("meds", T.meds); chipGroup("relief", T.relief, { single: true }); chipGroup("duration", T.duration, { single: true }); chipGroup("triggers", T.triggers);
+    chipGroup("type", T.type, { single: true }); chipGroup("aura", T.aura); $("#ep-aura-f").hidden = form.type !== "migraine_aura";
     $("#ep-relief-f").hidden = !form.meds.length;
     form._start = form.started_at; renderMedTimes();
     // Під час болю — швидкі «почалося N хв тому».
@@ -923,7 +926,7 @@
         [rel.length ? `${relC("yes")} з ${rel.length}` : "—", "таблетка допомогла", relC("partial") ? `ще ${relC("partial")} — частково` : rel.length ? "за відповідями" : "немає відповідей"],
       ],
       months, rows, meds: medRows,
-      facts: [["Де болить", top((e) => e.sides, T.sides)], ["Час початку", top((e) => e.onset, T.onset)], ["Тривалість", top((e) => durKey(e), T.duration)], ["Нудота", `${eps.filter((e) => e.nausea).length} з ${pl(eps.length, "запису", "записів", "записів")}`], ["Тригери зі слів пацієнта", top((e) => e.triggers, T.triggers)], ...(weather ? [["Погода, увесь щоденник", weather]] : [])],
+      facts: [["Тип болю зі слів пацієнта", top((e) => e.type, T.type)], ...(eps.some((e) => e.aura && e.aura.length) ? [["Симптоми аури", top((e) => e.aura, T.aura)]] : []), ["Де болить", top((e) => e.sides, T.sides)], ["Час початку", top((e) => e.onset, T.onset)], ["Тривалість", top((e) => durKey(e), T.duration)], ["Нудота", `${eps.filter((e) => e.nausea).length} з ${pl(eps.length, "запису", "записів", "записів")}`], ["Тригери зі слів пацієнта", top((e) => e.triggers, T.triggers)], ...(weather ? [["Погода, увесь щоденник", weather]] : [])],
       foot: `Складено автоматично із записів пацієнта в застосунку NIMB. День без запису вважається днем без болю. Числа біля ознак — кількість записів (усього ${eps.length}). Це не медичний висновок.`,
     };
   }
@@ -949,15 +952,15 @@
   const stamp = () => today();
   $("#exp-csv").addEventListener("click", () => {
     if (!S.episodes.length && !S.okDays.length) return toast("Ще немає записів");
-    const rows = [["type", "date", "start", "end", "duration_min", "duration", "onset", "intensity", "sides", "meds", "relief", "triggers", "nausea", "note", "source"]];
+    const rows = [["type", "date", "start", "end", "duration_min", "duration", "onset", "intensity", "sides", "meds", "relief", "triggers", "nausea", "pain_type", "aura", "note", "source"]];
     const all = [...S.episodes.map((e) => ({ at: e.started_at, e })), ...S.okDays.map((d) => ({ at: d + "T12:00:00", ok: d }))].sort((a, b) => (a.at < b.at ? -1 : 1));
     all.forEach(({ e, ok }) => {
-      if (ok) { rows.push(["без болю", ok, "", "", "", "", "", "", "", "", "", "", "", "", ""]); return; }
+      if (ok) { rows.push(["без болю", ok, "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""]); return; }
       const s = new Date(e.started_at);
       rows.push(["біль", dayKey(s), hm(e.started_at), e.ended_at ? `${dayKey(new Date(e.ended_at))} ${hm(e.ended_at)}` : "", e.ended_at ? Math.round((new Date(e.ended_at) - s) / 6e4) : "", T.duration[durKey(e)] || "",
         T.onset[e.onset] || "", e.intensity ?? "", (e.sides || []).map((x) => T.sides[x] || x).join("; "),
         (e.meds || []).map((m) => `${m.name}${m.at ? " " + hm(m.at) : ""}`).join("; "), T.relief[e.relief] || "",
-        (e.triggers || []).map((x) => T.triggers[x] || x).join("; "), e.nausea ? "так" : "", e.note || "", e.source || ""]);
+        (e.triggers || []).map((x) => T.triggers[x] || x).join("; "), e.nausea ? "так" : "", T.type[e.type] || "", (e.aura || []).map((x) => T.aura[x] || x).join("; "), e.note || "", e.source || ""]);
     });
     download(`nimb-${stamp()}.csv`, Tags.toCSV(rows), "text/csv;charset=utf-8");
   });

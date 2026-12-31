@@ -108,6 +108,7 @@
       <button class="chip on" type="button" data-f="" aria-pressed="true">Усе</button>
       <button class="chip" type="button" data-f="strong" aria-pressed="false">Сильний біль 7+</button>
       <button class="chip" type="button" data-f="meds" aria-pressed="false">З таблеткою</button>
+      <button class="chip" type="button" data-f="aura" aria-pressed="false">З аурою</button>
     </div>
     <div id="hist-list"></div>
   </div>
@@ -255,6 +256,8 @@
     <div class="field"><span id="g-dur">Скільки тривало · необов'язково</span><div class="chips" data-group="duration" data-single role="group" aria-labelledby="g-dur"></div></div>
     <div class="field" id="ep-relief-f"><span id="g-relief">Таблетка допомогла?</span><div class="chips" data-group="relief" data-single role="group" aria-labelledby="g-relief"></div></div>
     <div class="field"><span id="g-trig">Що могло спричинити</span><div class="chips" data-group="triggers" role="group" aria-labelledby="g-trig"></div></div>
+    <div class="field"><span id="g-type">Тип болю · необов'язково</span><div class="chips" data-group="type" data-single role="group" aria-labelledby="g-type"></div></div>
+    <div class="field" id="ep-aura-f" hidden><span id="g-aura">Аура: що було · необов'язково</span><div class="chips" data-group="aura" role="group" aria-labelledby="g-aura"></div></div>
     <label class="switch"><span>Нудота</span><input type="checkbox" id="ep-nausea"></label>
     <label class="field"><span>Нотатка</span><textarea id="ep-note" placeholder="Що відчуваєш, що було напередодні…"></textarea></label>
     <button class="btn danger" id="ep-del" hidden>Видалити запис</button>
@@ -273,7 +276,7 @@
   <div class="sheet-body">
     <div class="grabber"></div>
     <div class="sheet-head"><h2 id="rep-title">PDF для лікаря</h2><button class="x-btn" type="button" data-close aria-label="Закрити"><svg width="20" height="20" aria-hidden="true"><use href="#i-close"/></svg></button></div>
-    <p>Одна сторінка A4: дні болю, сила, таблетки й чи допомогли, тригери. Нотатки у файл не потрапляють.</p>
+    <p>Одна сторінка A4: дні болю, сила, таблетки й чи допомогли, тип болю, тригери. Нотатки у файл не потрапляють.</p>
     <div class="field"><span>Період</span>
       <div class="segmented" id="rep-range" role="group" aria-label="Період"><button class="seg" type="button" data-m="1">1 місяць</button><button class="seg" type="button" data-m="3">3 місяці</button><button class="seg" type="button" data-m="6">6 місяців</button></div></div>
     <label class="field"><span>Імʼя для лікаря · необовʼязково</span><input type="text" id="rep-name" maxlength="60" autocomplete="name"></label>
